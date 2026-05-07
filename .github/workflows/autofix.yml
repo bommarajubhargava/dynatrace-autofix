@@ -1,0 +1,61 @@
+name: AutoFix — Build & Test
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+# Only run this workflow on branches created by the AutoFix bot
+jobs:
+  build-and-test:
+    name: .NET Build & Test
+    runs-on: ubuntu-latest
+    if: startsWith(github.head_ref, 'autofix/')
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Test
+        id: test
+        run: |
+          dotnet test \
+            --no-build \
+            --configuration Release \
+            --verbosity normal \
+            --logger "trx;LogFileName=test-results.trx" \
+            --results-directory ./test-results
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ github.run_number }}
+          path: ./test-results/**/*.trx
+          retention-days: 14
+
+      - name: Comment on PR with result
+        uses: actions/github-script@v7
+        if: always()
+        with:
+          script: |
+            const success = '${{ steps.test.outcome }}' === 'success';
+            const icon    = success ? '✅' : '❌';
+            const verdict = success ? 'All tests passed — safe to review for merge.' : 'One or more tests failed — do NOT merge.';
+            await github.rest.issues.createComment({
+              owner:        context.repo.owner,
+              repo:         context.repo.repo,
+              issue_number: context.issue.number,
+              body: `## ${icon} AutoFix Build & Test\n\n**Build:** ${{ job.status }}\n**Tests:** ${verdict}\n\n*Run [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})*`,
+            });

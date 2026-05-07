@@ -1,0 +1,12 @@
+{
+  "name": "dynatrace-autofix",
+  "version": "1.0.0",
+  "description": "Vercel serverless webhook that auto-fixes C# bugs detected by Dynatrace via Claude AI and opens a GitHub PR.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0"
+  }
+}
